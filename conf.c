@@ -251,6 +251,7 @@ static char *tempcomp_sensor_file = NULL;
 static char *tempcomp_point_file = NULL;
 static double tempcomp_interval;
 static double tempcomp_T0, tempcomp_k0, tempcomp_k1, tempcomp_k2;
+static double tempcomp_tau;
 
 static int sched_priority = 0;
 static int lock_memory = 0;
@@ -1537,12 +1538,14 @@ parse_smoothtime(char *line)
 static void
 parse_tempcomp(char *line)
 {
-  char *p;
-  int point_form;
+  char *p, *option, *value;
+  int args, consumed, point_form;
 
-  point_form = get_number_of_args(line) == 3;
+  /* Both forms can be followed by options, each with a value */
+  args = get_number_of_args(line);
+  point_form = args == 3 || args == 5;
 
-  if (!point_form)
+  if (!point_form && args != 8)
     check_number_of_args(line, 6);
 
   p = line;
@@ -1560,14 +1563,39 @@ parse_tempcomp(char *line)
       command_parse_error();
       return;
     }
-    tempcomp_point_file = Strdup(CPS_SplitWord(line));
+    line = CPS_SplitWord(line);
+    option = CPS_SplitWord(line);
+    tempcomp_point_file = Strdup(line);
   } else {
-    if (sscanf(line, "%lf %lf %lf %lf %lf", &tempcomp_interval,
-               &tempcomp_T0, &tempcomp_k0, &tempcomp_k1, &tempcomp_k2) != 5) {
+    if (sscanf(line, "%lf %lf %lf %lf %lf%n", &tempcomp_interval,
+               &tempcomp_T0, &tempcomp_k0, &tempcomp_k1, &tempcomp_k2,
+               &consumed) != 5) {
       command_parse_error();
       return;
     }
     tempcomp_point_file = NULL;
+    option = line + consumed;
+    if (*option == ' ')
+      option++;
+  }
+
+  tempcomp_tau = 0.0;
+
+  while (*option) {
+    value = CPS_SplitWord(option);
+    line = CPS_SplitWord(value);
+
+    if (!strcasecmp(option, "tau")) {
+      if (sscanf(value, "%lf", &tempcomp_tau) != 1 || tempcomp_tau < 0.0) {
+        command_parse_error();
+        return;
+      }
+    } else {
+      other_parse_error("Invalid tempcomp option");
+      return;
+    }
+
+    option = line;
   }
 
   Free(tempcomp_sensor_file);
@@ -2642,7 +2670,7 @@ CNF_GetSmooth(double *max_freq, double *max_wander)
 /* ================================================== */
 
 void
-CNF_GetTempComp(char **file, double *interval, char **point_file, double *T0, double *k0, double *k1, double *k2)
+CNF_GetTempComp(char **file, double *interval, char **point_file, double *T0, double *k0, double *k1, double *k2, double *tau)
 {
   *file = tempcomp_sensor_file;
   *point_file = tempcomp_point_file;
@@ -2651,6 +2679,7 @@ CNF_GetTempComp(char **file, double *interval, char **point_file, double *T0, do
   *k0 = tempcomp_k0;
   *k1 = tempcomp_k1;
   *k2 = tempcomp_k2;
+  *tau = tempcomp_tau;
 }
 
 /* ================================================== */

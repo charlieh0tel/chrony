@@ -1389,8 +1389,8 @@ between 500 ppm and 5000 ppm will effectively set it to 500 ppm.
 By default, the maximum slew rate is set to 83333.333 ppm (one twelfth).
 
 [[tempcomp]]
-*tempcomp* _file_ _interval_ _T0_ _k0_ _k1_ _k2_::
-*tempcomp* _file_ _interval_ _points-file_::
+*tempcomp* _file_ _interval_ _T0_ _k0_ _k1_ _k2_ [_option_]...::
+*tempcomp* _file_ _interval_ _points-file_ [_option_]...::
 Normally, changes in the rate of drift of the system clock are caused mainly by
 changes in the temperature of the crystal oscillator on the motherboard.
 +
@@ -1455,6 +1455,25 @@ where the _/etc/chrony.tempcomp_ file could have
 28000 0.36
 29000 0.64
 30000 1.0
+----
++
+Both forms of the directive support the following option:
++
+*tau* _seconds_:::
+This option enables a low-pass filter of the temperature and specifies its time
+constant. The compensation is calculated from the filtered temperature. The
+filter is useful when the resolution of the sensor is coarse or its
+measurements are noisy, as each change in the compensation is a step in the
+frequency of the clock, and when the sensor responds to changes in the
+temperature faster than the oscillator. Coefficients or points fitted to
+unfiltered measurements might need to be adjusted. The filter starts from the
+first valid measurement. By default, the time constant is 0 and the filter is
+disabled.
++
+An example is:
++
+----
+tempcomp /sys/class/hwmon/hwmon0/temp2_input 15 26000 0.0 0.000183 0.0 tau 120
 ----
 +
 Valid measurements with corresponding compensations are logged to the
@@ -2526,7 +2545,8 @@ from the example line above):
 . Date [2015-04-19]
 . Hour:Minute:Second. Note that the date-time pair is expressed in UTC, not the
   local time zone. [10:39:48]
-. Temperature read from the sensor. [2.8000e+04]
+. Temperature read from the sensor, filtered if the *tau* option is used.
+  [2.8000e+04]
 . Applied compensation in ppm, positive means the system clock is running
   faster than it would be without the compensation. [3.6600e-01]
 +

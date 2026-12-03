@@ -47,6 +47,15 @@ static char *filename;
 static double update_interval;
 static double T0, k0, k1, k2;
 
+/* Time constant (in seconds) of the low-pass filter of the temperature,
+   zero if disabled */
+static double tau;
+
+/* Filtered temperature and the monotonic time of its last update */
+static double filtered_temp;
+static double filtered_time;
+static int filtered_valid;
+
 struct Point {
   double temp;
   double comp;
@@ -77,6 +86,27 @@ get_tempcomp(double temp)
          (p2->comp - p1->comp) + p1->comp;
 }
 
+static double
+filter_temp(double temp)
+{
+  double now, elapsed;
+
+  now = SCH_GetLastEventMonoTime();
+  elapsed = now - filtered_time;
+  filtered_time = now;
+
+  /* The weight of a new measurement depends on the time elapsed since the
+     previous one, so a missed update or long gap is handled correctly */
+  if (tau > 0.0 && filtered_valid && elapsed >= 0.0)
+    filtered_temp += (1.0 - exp(-elapsed / tau)) * (temp - filtered_temp);
+  else
+    filtered_temp = temp;
+
+  filtered_valid = 1;
+
+  return filtered_temp;
+}
+
 static void
 read_timeout(void *arg)
 {
@@ -87,6 +117,12 @@ read_timeout(void *arg)
 
   if (f && fscanf(f, "%lf", &temp) == 1) {
     comp = get_tempcomp(temp);
+
+    /* Keep invalid measurements out of the filter */
+    if (fabs(comp) <= MAX_COMP) {
+      temp = filter_temp(temp);
+      comp = get_tempcomp(temp);
+    }
 
     if (fabs(comp) <= MAX_COMP) {
       comp = LCL_SetTempComp(comp);
@@ -144,7 +180,8 @@ TMC_Initialise(void)
 {
   char *point_file;
 
-  CNF_GetTempComp(&filename, &update_interval, &point_file, &T0, &k0, &k1, &k2);
+  CNF_GetTempComp(&filename, &update_interval, &point_file, &T0, &k0, &k1, &k2,
+                  &tau);
 
   if (filename == NULL)
     return;
@@ -154,6 +191,8 @@ TMC_Initialise(void)
 
   if (point_file)
     read_points(point_file);
+
+  filtered_valid = 0;
 
   logfileid = CNF_GetLogTempComp() ? LOG_FileOpen("tempcomp",
       "   Date (UTC) Time        Temp.       Comp.")

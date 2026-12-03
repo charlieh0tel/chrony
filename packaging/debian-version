@@ -1,0 +1,8 @@
+# The Debian chrony that packaging/build_deb.sh patches and the release it
+# is in, the tag its upstream source is, and this build's revision.  The
+# version built is CHRONY_SOURCE~CHRONY_REVISION+debN, N the release built
+# for: above that release's own chrony, below CHRONY_SOURCE itself.
+CHRONY_SOURCE=4.9-2
+CHRONY_SOURCE_RELEASE=sid
+CHRONY_BASE=4.9
+CHRONY_REVISION=tau1
